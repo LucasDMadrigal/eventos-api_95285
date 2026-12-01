@@ -1,21 +1,19 @@
 // Route: conecta cada URL + método HTTP con su controller (y los middlewares que corren antes).
 import { Router } from "express";
-import { register, login, getCurrentUser, logout, getProfile } from "../controllers/sessions.controller.js";
-import { sessionErrorHandler } from "../middlewares/error.middlewares.js";
-import passport from "passport";
+import { register, login, getCurrentUser, getProfile, adminArea, logout } from "../controllers/sessions.controller.js";
+import { passportCall, authorizeRoles } from "../middlewares/auth.middleware.js";
+
 const router = Router();
 
-// Rutas públicas
-// router.post("/register", register);
-router.post("/register", passport.authenticate("register", { session: false }), register);
-router.post("/login", passport.authenticate("login", { session: false }), login);
+// Rutas públicas: las estrategias de passport-local validan los datos antes del controller
+router.post("/register", passportCall("register"), register);
+router.post("/login", passportCall("login"), login);
+
+// Rutas privadas: se protegen una por una (un router.use haría que las rutas inexistentes respondan 401 en vez de 404)
+router.get("/current", passportCall("current"), getCurrentUser);
+router.get("/profile", passportCall("current"), getProfile);
+router.get("/admin", passportCall("current"), authorizeRoles("admin"), adminArea);
+
 router.post("/logout", logout);
 
-// Rutas privadas: authMiddleware corre primero y solo deja pasar si la cookie tiene un token válido
-router.use(passport.authenticate("current", { session: false }));
-
-router.get("/current", getCurrentUser);
-router.get("/profile", getProfile);
-
-router.use(sessionErrorHandler);
 export default router;

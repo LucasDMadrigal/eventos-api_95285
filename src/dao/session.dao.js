@@ -8,6 +8,10 @@ class SessionDAO {
     async find(email) {
         return await userModel.findOne({ email });
     }
+
+    async findById(id) {
+        return await userModel.findById(id);
+    }
 }
 
 export default new SessionDAO();

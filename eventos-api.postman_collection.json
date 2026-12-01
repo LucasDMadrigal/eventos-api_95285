@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "Eventos API",
-    "description": "Colección de endpoints disponibles en eventos-api.\n\nBase URL configurable mediante la variable `baseUrl` (por defecto http://localhost:3000).\n\nNota: el router /api/events está montado pero todavía no tiene endpoints definidos.",
+    "description": "Colección de endpoints disponibles en eventos-api.\n\nBase URL configurable mediante la variable `baseUrl` (por defecto http://localhost:3000).\n\nLa autenticación usa la cookie HTTP Only `currentUser`: Postman la guarda sola después del login.\n\nNota: el router /api/events está montado pero todavía no tiene endpoints (se completa en la clase 5).",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
@@ -35,7 +35,7 @@
               "host": ["{{baseUrl}}"],
               "path": ["api", "health"]
             },
-            "description": "Verifica que el servidor esté levantado. Responde 200 con el texto 'Health check passed!'."
+            "description": "Verifica que el servidor esté levantado.\n\nRespuesta: 200 { status: 'ok', message: 'Servidor activo' }"
           },
           "response": []
         }
@@ -68,7 +68,7 @@
               "host": ["{{baseUrl}}"],
               "path": ["api", "sessions", "register"]
             },
-            "description": "Registra un nuevo usuario. Campos requeridos: first_name, last_name, email (único), password (se guarda hasheado con bcrypt).\n\nRespuestas:\n- 201 { status: 'success', payload: { id, first_name, last_name, email, role } } (nunca el password)\n- 409 { message } si hay error (ej. email duplicado o faltan campos)."
+            "description": "Estrategia `register` (passport-local). Campos requeridos: first_name, last_name, email (único), password (se guarda hasheado con bcrypt). El rol siempre es `user`: si se manda `role` en el body se ignora.\n\nRespuestas:\n- 201 { status: 'success', message: 'Usuario registrado correctamente', payload: { id, first_name, last_name, email, role } } (nunca el password)\n- 400 { status: 'error', message: 'Todos los campos son obligatorios' } (o 'El email y la contraseña son obligatorios' si falta email o password)\n- 409 { status: 'error', message: 'Ya existe un usuario registrado con ese email' }"
           },
           "response": []
         },
@@ -96,7 +96,7 @@
               "host": ["{{baseUrl}}"],
               "path": ["api", "sessions", "login"]
             },
-            "description": "Inicia sesión con email y password. Si sale bien, guarda el JWT en la cookie HTTP Only `currentUser` (el token NO viaja en el body). Postman guarda la cookie solo: no hace falta copiarla.\n\nRespuestas:\n- 200 { status: 'success', message: 'Login correcto' }\n- 400 { status: 'error', message: 'Email y contraseña son obligatorios' }\n- 401 { status: 'error', message: 'Credenciales inválidas' } (email inexistente o password incorrecta)\n- 500 { status: 'error', message: 'Error interno del servidor' }"
+            "description": "Estrategia `login` (passport-local). Si sale bien, el controller genera el JWT y lo guarda en la cookie HTTP Only `currentUser` (el token NO viaja en el body).\n\nRespuestas:\n- 200 { status: 'success', message: 'Inicio de sesión exitoso' }\n- 400 { status: 'error', message: 'El email y la contraseña son obligatorios' }\n- 401 { status: 'error', message: 'Credenciales inválidas' }"
           },
           "response": []
         },
@@ -110,12 +110,12 @@
               "host": ["{{baseUrl}}"],
               "path": ["api", "sessions", "current"]
             },
-            "description": "Ruta privada: devuelve los datos del token guardado en la cookie `currentUser`.\n\nRespuestas:\n- 200 { status: 'success', payload: { id, email, role, iat, exp } }\n- 401 { status: 'error', message: 'No autenticado' } (sin cookie)\n- 401 { status: 'error', message: 'Token inválido o expirado' }"
+            "description": "Estrategia `current` (passport-jwt): lee el token de la cookie `currentUser` y busca el usuario en la base.\n\nRespuestas:\n- 200 { status: 'success', payload: { id, first_name, last_name, email, role } }\n- 401 { status: 'error', message: 'No se proporcionó un token de autenticación' }\n- 401 { status: 'error', message: 'Token de autenticación inválido' }\n- 401 { status: 'error', message: 'La sesión expiró, volvé a iniciar sesión' }\n- 401 { status: 'error', message: 'Usuario no encontrado' }"
           },
           "response": []
         },
         {
-          "name": "Profile (práctica)",
+          "name": "Profile",
           "request": {
             "method": "GET",
             "header": [],
@@ -124,7 +124,21 @@
               "host": ["{{baseUrl}}"],
               "path": ["api", "sessions", "profile"]
             },
-            "description": "Ejemplo de ruta privada protegida con authMiddleware.\n\nRespuestas:\n- 200 { status: 'success', message: 'Ruta privada OK', payload: req.user }\n- 401 igual que /current"
+            "description": "Ejemplo de ruta privada protegida con passportCall(\"current\").\n\nRespuestas:\n- 200 { status: 'success', payload: { id, first_name, last_name, email, role } }\n- 401 igual que /current"
+          },
+          "response": []
+        },
+        {
+          "name": "Admin",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/sessions/admin",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "sessions", "admin"]
+            },
+            "description": "Ruta solo para administradores: passportCall(\"current\") + authorizeRoles(\"admin\").\n\nRespuestas:\n- 200 { status: 'success', message: 'Hola <nombre>, tenés acceso de administrador' }\n- 401 igual que /current\n- 403 { status: 'error', message: 'No tenés permisos para realizar esta acción' }"
           },
           "response": []
         },
@@ -138,7 +152,7 @@
               "host": ["{{baseUrl}}"],
               "path": ["api", "sessions", "logout"]
             },
-            "description": "Borra la cookie `currentUser`. Después de esto, /current responde 401.\n\nRespuestas:\n- 200 { status: 'success', message: 'Logout correcto' }"
+            "description": "Borra la cookie `currentUser`. Después de esto, /current responde 401.\n\nRespuestas:\n- 200 { status: 'success', message: 'Cierre de sesión exitoso' }"
           },
           "response": []
         }
